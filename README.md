@@ -26,7 +26,7 @@ Once it's deployed, open your new deployment's URL in a browser and click **"Set
 | 🍎 Mac | [Download the installer](https://github.com/andreasserfilippi/clipbridge/releases/latest) (`.dmg`), run it, paste your setup code when asked. **macOS will say the app "is damaged and can't be opened"** since this build isn't notarized with a paid Apple Developer account; it's not actually damaged. After dragging it to Applications, open Terminal and run `xattr -cr /Applications/ClipBridge.app`, then open it normally. |
 | 📱 iPhone | Download all four [iOS Shortcuts](#ios-shortcuts), run **ClipBridge Setup** once and paste your setup code when asked |
 
-That's it: copy on one device (tap the iOS Shortcut, or click the desktop floating button), and paste on another.
+That's it: send text or images from the clipboard, or choose a file explicitly from the iPhone Safari history page / desktop floating panel. Incoming items appear in history; nothing is copied to the clipboard automatically.
 
 Everything below this point is reference material (how it works internally, the API, security notes), useful if you're curious or want to contribute, not required reading to just use it.
 
@@ -34,7 +34,7 @@ Everything below this point is reference material (how it works internally, the 
 
 Sending is always a deliberate action, never automatic: copying something doesn't upload it by itself, on any platform. You explicitly send it (tap a button on iOS, click the floating button on desktop), which is what keeps normal day-to-day copying from flooding every device with noise.
 
-1. A client `POST`s clipboard content (text, or a Blob URL for images) to `/api/clipboard`, authenticated with a shared secret API key.
+1. A client `POST`s clipboard content (text, or a Blob URL for images/files) to `/api/clipboard`, authenticated with a shared secret API key.
 2. The backend stores the entry in Redis (via Vercel's Upstash Marketplace integration, keeping the last 200 entries, see [Image storage](#image-storage) for what happens to older entries) and fires a Pusher event on a shared channel.
 3. Other connected clients receive that Pusher event in real time and update immediately, with no polling, anywhere, for receiving updates.
 4. `GET /api/clipboard/history` returns the full recent history for clients that want to show a list.
@@ -92,8 +92,9 @@ curl -X POST https://your-deployment.vercel.app/api/clipboard \
 ```
 
 Body fields:
-- `content` (string, required): text, a Vercel Blob URL (large images, recommended), or a small base64-encoded image
-- `type` (string, required): `"text"` or `"image"`
+- `content` (string, required): text, a Vercel Blob URL (for images/files), or a small base64-encoded image
+- `type` (string, required): `"text"`, `"image"`, or `"file"`
+- For `"file"` entries: `fileName`, `mimeType`, and `fileSize` are required metadata fields
 - `device` (string, required): human-readable source device name
 
 Response `201`:
@@ -128,9 +129,15 @@ Vercel serverless functions cap request bodies at 4.5MB, and inline base64 (33% 
 
 Small inline base64 images (as sent by earlier versions of this project) are also normalized through the same conversion step. `api/clipboard.js`'s `maxDuration` is raised to 30s (`vercel.json`) to give the fetch-convert-reupload round trip room to run.
 
+### File transfer
+
+Files are uploaded directly from the desktop client or Safari history page to Vercel Blob, then only the Blob URL and file metadata are sent through `/api/clipboard`. This keeps file bytes out of the serverless API request body. File entries carry `fileName`, `mimeType`, and `fileSize`; selecting one in desktop history opens a native Save dialog, while Safari downloads the file for saving through iOS.
+
+The desktop file picker and Safari file picker currently enforce a 100 MB per-file limit. The file Blob is deleted when its history entry is deleted or evicted, just like image Blobs.
+
 ### Storage never grows unbounded
 
-History is capped at 200 entries (`MAX_HISTORY_ENTRIES` in `lib/config.js`); every write trims the Redis list back down with `LTRIM`. Whatever falls off the end also has its Blob file deleted in that same request (`lib/store.js`), so Blob storage stays bounded too, not just the visible list. Without that second step, old images would keep accumulating in Blob storage forever even after they'd scrolled out of everyone's history.
+History is capped at 200 entries (`MAX_HISTORY_ENTRIES` in `lib/config.js`); every write trims the Redis list back down with `LTRIM`. Whatever falls off the end also has its image or file Blob deleted in that same request (`lib/store.js`), so Blob storage stays bounded too, not just the visible list. Without that second step, old images would keep accumulating in Blob storage forever even after they'd scrolled out of everyone's history.
 
 ## Real-time updates
 
@@ -225,8 +232,8 @@ First launch shows a small setup window asking for the same values as the iOS Sh
 
 The entire visible UI, day to day, is a small floating button:
 
-- **Click** it to send whatever's currently on your clipboard, same one-tap model as the iOS Shortcut, nothing syncs on its own.
-- **Right-click, or the small handle on its edge**, expands it into a compact history panel; tap any entry to copy it back to your clipboard.
+- **Click** it to send whatever's currently on your clipboard; use the paperclip button in the expanded panel to choose and send a file. Nothing syncs on its own.
+- **Right-click, or the small handle on its edge**, expands it into a compact history panel; tap text/images to copy them, or tap a file to open a Save dialog.
 - **Drag** the button (or, once expanded, the panel's header bar) anywhere on screen. Each remembers its own position independently and survives restarts.
 - Launches at Windows login by default (toggle from the tray menu), and stays running in the tray when the window is "closed."
 
