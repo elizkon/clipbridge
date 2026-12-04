@@ -149,6 +149,7 @@ Clients subscribe to the Pusher channel `clipbridge` and listen for the `new-cli
 - All three endpoints require the API key; Vercel KV itself is never exposed directly to clients.
 - Basic IP-based rate limiting (default: 60 requests/minute) protects against abuse if a key ever leaks.
 - No resource (KV store, Pusher app, API key) is shared across deployments; every user provisions their own.
+- **There is no end-to-end encryption in this version.** HTTPS protects data in transit, but the backend and Blob storage hold readable content. Do not use it for secrets or sensitive files unless you add client-side encryption.
 
 ## Project structure
 
@@ -205,7 +206,7 @@ This is entirely optional. Leave `PUSHCUT_WEBHOOK_URL` unset and the backend jus
 
 ## iOS Shortcuts
 
-Four shortcuts, distributed as public iCloud links with no personal data baked in; each user runs their own copy against their own deployment.
+Four shortcuts, distributed as public iCloud links with no personal data baked in; each user runs their own copy against their own deployment. The existing Copy Text / Copy Image shortcuts continue to handle clipboard content; file transfer on iPhone is available from the authenticated Safari history page using its **Send file** control and tap-to-download history entries.
 
 1. **[ClipBridge Setup](https://www.icloud.com/shortcuts/e3225c8c13a84c45961d4fd67db375be)**: run this once. It asks for your setup code and a device name, then saves them to `ClipBridge/config.json` in iCloud Drive. The other three shortcuts read from that file every time they run.
 2. **[Copy Text](https://www.icloud.com/shortcuts/59782e7eb90246c79ac080093bf8d2a0)**: sends whatever's on the clipboard as a text entry.
