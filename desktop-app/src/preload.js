@@ -14,7 +14,7 @@ contextBridge.exposeInMainWorld('native', {
   storeClear: () => store.clear(),
   restartApp: () => ipcRenderer.send('request-restart'),
   pickFile: () => ipcRenderer.invoke('pick-file'),
-  saveFile: (fileName, dataBase64) => ipcRenderer.invoke('save-file', { fileName, dataBase64 }),
+  saveFile: (fileName, url) => ipcRenderer.invoke('save-file', { fileName, url }),
 
   readClipboardFormats: () => clipboard.availableFormats(),
   readClipboardText: () => clipboard.readText(),
