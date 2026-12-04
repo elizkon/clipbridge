@@ -357,15 +357,26 @@ ipcMain.handle('pick-file', async () => {
   const filePath = result.filePaths[0];
   const stat = await fs.stat(filePath);
   if (stat.size > 100 * 1024 * 1024) throw new Error('Files larger than 100 MB are not supported yet');
-  const data = await fs.readFile(filePath);
-  return { fileName: path.basename(filePath), fileSize: stat.size, dataBase64: data.toString('base64') };
+  const token = store.get('blobToken');
+  if (!token) throw new Error('Blob token is not configured');
+  const blobName = Date.now() + '-' + encodeURIComponent(path.basename(filePath));
+  const upload = await fetch('https://blob.vercel-storage.com/' + blobName, {
+    method: 'PUT',
+    headers: { Authorization: 'Bearer ' + token },
+    body: await fs.readFile(filePath),
+  });
+  if (!upload.ok) throw new Error('Blob upload failed: HTTP ' + upload.status);
+  const uploaded = await upload.json();
+  return { fileName: path.basename(filePath), fileSize: stat.size, url: uploaded.url };
 });
 
-ipcMain.handle('save-file', async (event, { fileName, dataBase64 }) => {
+ipcMain.handle('save-file', async (event, { fileName, url }) => {
   const safeName = path.basename(String(fileName || 'download'));
+  const download = await fetch(url);
+  if (!download.ok) throw new Error('Download failed: HTTP ' + download.status);
   const result = await dialog.showSaveDialog({ defaultPath: safeName });
   if (result.canceled || !result.filePath) return { canceled: true };
-  await fs.writeFile(result.filePath, Buffer.from(dataBase64, 'base64'));
+  await fs.writeFile(result.filePath, Buffer.from(await download.arrayBuffer()));
   return { canceled: false, filePath: result.filePath };
 });
 
