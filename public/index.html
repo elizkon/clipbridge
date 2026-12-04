@@ -84,6 +84,8 @@
     -webkit-tap-highlight-color: transparent;
   }
   #setup-btn:active { opacity: 0.6; }
+  #file-btn { height:32px; padding:0 12px; border-radius:16px; border:none; background:var(--card); box-shadow:0 1px 3px rgba(0,0,0,.15); color:var(--accent); font-size:13px; font-weight:600; }
+  #file-input { display:none; }
 
   #pull-indicator {
     position: fixed;
@@ -262,6 +264,8 @@
     <h1>ClipBridge</h1>
     <div class="header-actions">
       <button id="setup-btn" title="Copy a setup code for a new device">Setup code</button>
+      <button id="file-btn" title="Choose and send a file">Send file</button>
+      <input id="file-input" type="file">
       <button id="refresh-btn" title="Refresh">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 12a9 9 0 1 1-3-6.7"></path>
@@ -283,6 +287,8 @@
     const refreshBtn = document.getElementById('refresh-btn');
     const pullIndicator = document.getElementById('pull-indicator');
     const setupBtn = document.getElementById('setup-btn');
+    const fileBtn = document.getElementById('file-btn');
+    const fileInput = document.getElementById('file-input');
 
     if (params.get('synced') === '1') {
       bannerEl.innerHTML = '<div class="banner">✅ Clipboard synced</div>';
@@ -314,6 +320,23 @@
     }
 
     async function copyEntry(entry) {
+      if (entry.type === 'file') {
+        try {
+          const response = await fetch(entry.content);
+          if (!response.ok) throw new Error('HTTP ' + response.status);
+          const blob = await response.blob();
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = entry.fileName || 'download';
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 60000);
+          showToast('File ready to save');
+        } catch (err) { showToast('Download failed'); }
+        return;
+      }
       try {
         if (entry.type === 'image') {
           const res = await fetch(imageSrc(entry));
@@ -355,7 +378,9 @@
         const li = document.createElement('li');
         const contentDiv = document.createElement('div');
         contentDiv.className = entry.type === 'image' ? 'content image' : 'content';
-        if (entry.type === 'image') {
+        if (entry.type === 'file') {
+          contentDiv.textContent = '📎 ' + (entry.fileName || 'File') + ' · tap to download';
+        } else if (entry.type === 'image') {
           const img = document.createElement('img');
           img.src = imageSrc(entry);
           contentDiv.appendChild(img);
@@ -485,6 +510,52 @@
     }
 
     refreshBtn.addEventListener('click', doRefresh);
+
+    // ---------- Manual file transfer from Safari / Home Screen ----------
+
+    fileBtn.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', async () => {
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) return;
+      fileBtn.disabled = true;
+      const original = fileBtn.textContent;
+      fileBtn.textContent = 'Uploading…';
+      try {
+        const setupRes = await fetch('/api/setup-code', { credentials: 'include' });
+        if (!setupRes.ok) throw new Error('Could not authorize Blob upload');
+        const setup = await setupRes.json();
+        if (file.size > 100 * 1024 * 1024) throw new Error('Maximum file size is 100 MB');
+        const blobName = Date.now() + '-' + encodeURIComponent(file.name);
+        const uploadRes = await fetch('https://blob.vercel-storage.com/' + blobName, {
+          method: 'PUT',
+          headers: { Authorization: 'Bearer ' + setup.blobToken },
+          body: file
+        });
+        if (!uploadRes.ok) throw new Error('Blob upload failed: HTTP ' + uploadRes.status);
+        const uploaded = await uploadRes.json();
+        const postRes = await fetch('/api/clipboard', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            content: uploaded.url, type: 'file', device: 'iPhone',
+            fileName: file.name, mimeType: file.type || 'application/octet-stream', fileSize: file.size
+          })
+        });
+        if (!postRes.ok) {
+          const error = await postRes.json().catch(() => ({}));
+          throw new Error(error.error || 'HTTP ' + postRes.status);
+        }
+        showToast('File sent');
+        load();
+      } catch (err) {
+        showToast('File send failed: ' + err.message);
+      } finally {
+        fileBtn.disabled = false;
+        fileBtn.textContent = original;
+        fileInput.value = '';
+      }
+    });
 
     // ---------- Setup code: bundle account values for a new device ----------
 
