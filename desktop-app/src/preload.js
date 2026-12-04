@@ -13,6 +13,8 @@ contextBridge.exposeInMainWorld('native', {
   // half-cleared store is worse than a fully fresh one.
   storeClear: () => store.clear(),
   restartApp: () => ipcRenderer.send('request-restart'),
+  pickFile: () => ipcRenderer.invoke('pick-file'),
+  saveFile: (fileName, dataBase64) => ipcRenderer.invoke('save-file', { fileName, dataBase64 }),
 
   readClipboardFormats: () => clipboard.availableFormats(),
   readClipboardText: () => clipboard.readText(),
@@ -33,6 +35,7 @@ contextBridge.exposeInMainWorld('native', {
   // The floating button lives in its own window (main.js); a click there is
   // forwarded here since this window already holds the account config.
   onManualSyncTrigger: (callback) => ipcRenderer.on('trigger-manual-sync', () => callback()),
+  onFileSendTrigger: (callback) => ipcRenderer.on('trigger-file-send', () => callback()),
   reportSyncResult: (result) => ipcRenderer.send('sync-result-from-main-window', result),
 
   // Once set up, this window stays hidden and just keeps history and the
