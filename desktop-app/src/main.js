@@ -284,6 +284,12 @@ ipcMain.on('request-restart', () => {
   app.quit();
 });
 
+ipcMain.on('incoming-entry', (event, entry) => {
+  if (floatingWindow && !floatingWindow.isDestroyed()) {
+    floatingWindow.webContents.send('incoming-entry', entry);
+  }
+});
+
 ipcMain.on('history-updated', (event, entries) => {
   if (floatingWindow && !floatingWindow.isDestroyed()) {
     floatingWindow.webContents.send('history-updated', entries);
