@@ -43,6 +43,7 @@ contextBridge.exposeInMainWorld('native', {
   // actual UI. These forward that data to it and relay its requests back.
   notifyReady: () => ipcRenderer.send('renderer-ready'),
   reportHistoryUpdated: (entries) => ipcRenderer.send('history-updated', entries),
+  reportIncomingEntry: (entry) => ipcRenderer.send('incoming-entry', entry),
   onRequestHistoryRefresh: (callback) => ipcRenderer.on('request-history-refresh', () => callback()),
   onCopyEntryTrigger: (callback) => ipcRenderer.on('trigger-copy-entry', (event, entry) => callback(entry)),
   reportCopyResult: (result) => ipcRenderer.send('copy-result-from-main-window', result),
