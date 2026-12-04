@@ -182,7 +182,9 @@ function renderHistory(entries) {
 
     const contentDiv = document.createElement('div');
     contentDiv.className = 'content';
-    if (entry.type === 'image') {
+    if (entry.type === 'file') {
+      contentDiv.textContent = '📎 ' + (entry.fileName || 'File');
+    } else if (entry.type === 'image') {
       const img = document.createElement('img');
       img.src = imageSrc(entry);
       contentDiv.appendChild(img);
@@ -196,12 +198,13 @@ function renderHistory(entries) {
 
     div.appendChild(contentDiv);
     div.appendChild(meta);
-    div.addEventListener('click', () => copyEntryToClipboard(entry, true));
+    div.addEventListener('click', () => entry.type === 'file' ? downloadEntryFile(entry, true) : copyEntryToClipboard(entry, true));
     historyEl.appendChild(div);
   }
 }
 
 async function copyEntryToClipboard(entry, isManual) {
+  if (entry.type === 'file') return downloadEntryFile(entry, isManual);
   try {
     if (entry.type === 'image') {
       const res = await fetch(imageSrc(entry));
@@ -252,11 +255,74 @@ async function uploadImageToBlob(base64) {
   return data.url;
 }
 
-async function postEntry(content, type) {
+async function uploadFileToBlob(file) {
+  const bytes = base64ToUint8Array(file.dataBase64);
+  const safeName = encodeURIComponent(file.fileName);
+  const blobName = Date.now() + '-' + safeName;
+  const res = await fetch('https://blob.vercel-storage.com/' + blobName, {
+    method: 'PUT',
+    headers: { Authorization: 'Bearer ' + config.blobToken },
+    body: bytes,
+  });
+  if (!res.ok) throw new Error('Blob upload failed: HTTP ' + res.status);
+  const data = await res.json();
+  return data.url;
+}
+
+async function downloadEntryFile(entry, showFeedback) {
+  try {
+    const res = await fetch(entry.content);
+    if (!res.ok) throw new Error('Download failed: HTTP ' + res.status);
+    const base64 = arrayBufferToBase64(await res.arrayBuffer());
+    const result = await window.native.saveFile(entry.fileName || 'download', base64);
+    if (showFeedback) showToast(result.canceled ? 'Download canceled' : 'File saved');
+    return { ok: !result.canceled };
+  } catch (err) {
+    if (showFeedback) showToast('Download failed: ' + err.message);
+    return { ok: false, error: err.message };
+  }
+}
+
+function guessMimeType(fileName) {
+  const ext = (fileName.split('.').pop() || '').toLowerCase();
+  const types = {
+    pdf: 'application/pdf', txt: 'text/plain', md: 'text/markdown',
+    doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    csv: 'text/csv', zip: 'application/zip', png: 'image/png', jpg: 'image/jpeg',
+    jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', mp4: 'video/mp4',
+    mp3: 'audio/mpeg', json: 'application/json'
+  };
+  return types[ext] || 'application/octet-stream';
+}
+
+async function sendSelectedFile() {
+  try {
+    const file = await window.native.pickFile();
+    if (!file) return { ok: false, canceled: true };
+    setStatus('Uploading file…', 'connected');
+    const url = await uploadFileToBlob(file);
+    await postEntry(url, 'file', {
+      fileName: file.fileName,
+      mimeType: guessMimeType(file.fileName),
+      fileSize: file.fileSize
+    });
+    setStatus('Connected', 'connected');
+    refreshHistory();
+    showToast('File sent');
+    return { ok: true };
+  } catch (err) {
+    setStatus('File send failed: ' + err.message, 'error');
+    showToast('File send failed');
+    return { ok: false, error: err.message };
+  }
+}
+
+async function postEntry(content, type, metadata = {}) {
   const res = await fetch(config.baseUrl + '/api/clipboard', {
     method: 'POST',
     headers: { 'x-api-key': config.apiKey, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ content, type, device: config.deviceName }),
+    body: JSON.stringify({ content, type, device: config.deviceName, ...metadata }),
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
@@ -365,6 +431,10 @@ function startApp() {
     window.native.reportSyncResult(result);
   });
   window.native.onRequestHistoryRefresh(() => refreshHistory());
+  window.native.onFileSendTrigger(async () => {
+    const result = await sendSelectedFile();
+    window.native.reportSyncResult(result);
+  });
   window.native.onCopyEntryTrigger(async (entry) => {
     const result = await copyEntryToClipboard(entry, false);
     window.native.reportCopyResult(result);
