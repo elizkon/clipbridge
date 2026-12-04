@@ -336,8 +336,7 @@ function connectPusher() {
 
   channel.bind(EVENT, async (entry) => {
     if (entry.device === config.deviceName) return; // our own echo
-    await copyEntryToClipboard(entry, false);
-    showToast('Received from ' + entry.device);
+    showToast('New item from ' + entry.device + ' — open history to choose an action');
     refreshHistory();
   });
 
