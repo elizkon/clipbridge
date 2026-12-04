@@ -179,7 +179,7 @@ function renderPanelHistory() {
 }
 
 window.floatingNative.onCopyResult((result) => {
-  panelToast.textContent = result.ok ? 'Copied' : 'Copy failed';
+  panelToast.textContent = result.message || (result.ok ? 'Copied' : 'Copy failed');
   panelToast.classList.add('show');
   setTimeout(() => panelToast.classList.remove('show'), 1200);
 });
