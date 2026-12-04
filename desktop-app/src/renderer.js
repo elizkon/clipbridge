@@ -402,7 +402,7 @@ function connectPusher() {
 
   channel.bind(EVENT, async (entry) => {
     if (entry.device === config.deviceName) return; // our own echo
-    showToast('New item from ' + entry.device + ' — open history to choose an action');
+    window.native.reportIncomingEntry(entry);
     refreshHistory();
   });
 
