@@ -90,6 +90,10 @@ function triggerSend(el) {
 }
 
 window.floatingNative.onSyncResult((result) => {
+  if (result.canceled) {
+    for (const el of [btn, miniSend, fileSend]) el.classList.remove('syncing');
+    return;
+  }
   for (const el of [btn, miniSend, fileSend]) {
     el.classList.remove('syncing');
     el.classList.add(result.ok ? 'success' : 'error');
