@@ -124,7 +124,8 @@
     cursor: pointer;
     flex-shrink: 0;
   }
-  #mini-send { background: var(--accent); transition: background 0.15s ease; }
+  #mini-send, #file-send { background: var(--accent); transition: background 0.15s ease; }
+  #file-send.syncing { opacity: 0.6; }
   #mini-send.success { background: var(--success); }
   #mini-send.error { background: var(--danger); }
   #mini-send svg { width: 14px; height: 14px; }
@@ -253,6 +254,11 @@
           <path d="M6 6l12 12M18 6L6 18"></path>
         </svg>
         <div class="spinner mini-spinner"></div>
+      </button>
+      <button id="file-send" class="mini-btn" title="Choose and send a file">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21.4 11.6l-8.5 8.5a6 6 0 01-8.5-8.5l9.2-9.2a4 4 0 015.7 5.7l-9.2 9.2a2 2 0 01-2.8-2.8l8.5-8.5"></path>
+        </svg>
       </button>
       <span class="panel-title">ClipBridge</span>
       <span id="panel-status-dot"></span>
