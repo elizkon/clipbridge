@@ -276,7 +276,7 @@ async function downloadEntryFile(entry, showFeedback) {
     const base64 = arrayBufferToBase64(await res.arrayBuffer());
     const result = await window.native.saveFile(entry.fileName || 'download', base64);
     if (showFeedback) showToast(result.canceled ? 'Download canceled' : 'File saved');
-    return { ok: !result.canceled };
+    return { ok: !result.canceled, message: result.canceled ? 'Download canceled' : 'File saved' };
   } catch (err) {
     if (showFeedback) showToast('Download failed: ' + err.message);
     return { ok: false, error: err.message };
