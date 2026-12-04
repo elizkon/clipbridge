@@ -1,5 +1,6 @@
 const { app, Tray, Menu, BrowserWindow, nativeImage, ipcMain, screen, dialog } = require('electron');
 const path = require('path');
+const fs = require('fs/promises');
 const Store = require('electron-store');
 
 // electron-store's renderer/preload usage relies on an IPC listener that's
@@ -339,6 +340,24 @@ function promptLoginItem() {
       });
     });
 }
+
+ipcMain.handle('pick-file', async () => {
+  const result = await dialog.showOpenDialog(mainWindow, { properties: ['openFile'] });
+  if (result.canceled || !result.filePaths.length) return null;
+  const filePath = result.filePaths[0];
+  const stat = await fs.stat(filePath);
+  if (stat.size > 100 * 1024 * 1024) throw new Error('Files larger than 100 MB are not supported yet');
+  const data = await fs.readFile(filePath);
+  return { fileName: path.basename(filePath), fileSize: stat.size, dataBase64: data.toString('base64') };
+});
+
+ipcMain.handle('save-file', async (event, { fileName, dataBase64 }) => {
+  const safeName = path.basename(String(fileName || 'download'));
+  const result = await dialog.showSaveDialog(mainWindow, { defaultPath: safeName });
+  if (result.canceled || !result.filePath) return { canceled: true };
+  await fs.writeFile(result.filePath, Buffer.from(dataBase64, 'base64'));
+  return { canceled: false, filePath: result.filePath };
+});
 
 ipcMain.handle('floating-get-position', () => (floatingWindow ? floatingWindow.getPosition() : [0, 0]));
 
