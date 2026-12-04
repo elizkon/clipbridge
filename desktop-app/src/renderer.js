@@ -255,26 +255,11 @@ async function uploadImageToBlob(base64) {
   return data.url;
 }
 
-async function uploadFileToBlob(file) {
-  const bytes = base64ToUint8Array(file.dataBase64);
-  const safeName = encodeURIComponent(file.fileName);
-  const blobName = Date.now() + '-' + safeName;
-  const res = await fetch('https://blob.vercel-storage.com/' + blobName, {
-    method: 'PUT',
-    headers: { Authorization: 'Bearer ' + config.blobToken },
-    body: bytes,
-  });
-  if (!res.ok) throw new Error('Blob upload failed: HTTP ' + res.status);
-  const data = await res.json();
-  return data.url;
-}
-
 async function downloadEntryFile(entry, showFeedback) {
   try {
     const res = await fetch(entry.content);
     if (!res.ok) throw new Error('Download failed: HTTP ' + res.status);
-    const base64 = arrayBufferToBase64(await res.arrayBuffer());
-    const result = await window.native.saveFile(entry.fileName || 'download', base64);
+    const result = await window.native.saveFile(entry.fileName || 'download', entry.content);
     if (showFeedback) showToast(result.canceled ? 'Download canceled' : 'File saved');
     return { ok: !result.canceled, message: result.canceled ? 'Download canceled' : 'File saved' };
   } catch (err) {
@@ -301,8 +286,7 @@ async function sendSelectedFile() {
     const file = await window.native.pickFile();
     if (!file) return { ok: false, canceled: true };
     setStatus('Uploading file…', 'connected');
-    const url = await uploadFileToBlob(file);
-    await postEntry(url, 'file', {
+    await postEntry(file.url, 'file', {
       fileName: file.fileName,
       mimeType: guessMimeType(file.fileName),
       fileSize: file.fileSize
