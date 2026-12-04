@@ -105,6 +105,12 @@ window.floatingNative.onSetExpanded((expanded) => {
   if (expanded) panelStatusDot.className = 'connected';
 });
 
+window.floatingNative.onIncomingEntry((entry) => {
+  panelToast.textContent = 'New item from ' + (entry.device || 'another device');
+  panelToast.classList.add('show');
+  setTimeout(() => panelToast.classList.remove('show'), 2200);
+});
+
 window.floatingNative.onHistoryUpdated((entries) => {
   latestEntries = entries || [];
   renderPanelHistory();
