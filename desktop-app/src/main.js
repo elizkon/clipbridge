@@ -371,6 +371,10 @@ ipcMain.handle('pick-file', async () => {
 });
 
 ipcMain.handle('save-file', async (event, { fileName, url }) => {
+  const fileUrl = new URL(url);
+  if (fileUrl.protocol !== 'https:' || !fileUrl.hostname.endsWith('.public.blob.vercel-storage.com')) {
+    throw new Error('Unsupported file download URL');
+  }
   const safeName = path.basename(String(fileName || 'download'));
   const download = await fetch(url);
   if (!download.ok) throw new Error('Download failed: HTTP ' + download.status);
