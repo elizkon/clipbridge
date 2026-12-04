@@ -258,6 +258,10 @@ ipcMain.on('floating-button-clicked', () => {
   }
 });
 
+ipcMain.on('floating-file-send', () => {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('trigger-file-send');
+});
+
 ipcMain.on('sync-result-from-main-window', (event, result) => {
   if (floatingWindow && !floatingWindow.isDestroyed()) {
     floatingWindow.webContents.send('sync-result', result);
