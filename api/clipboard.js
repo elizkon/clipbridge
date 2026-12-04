@@ -93,8 +93,14 @@ async function handlePost(req, res) {
       res.status(400).json({ error: '"fileSize" must be a non-negative integer' });
       return;
     }
-    if (!/^https:\/\//i.test(content)) {
-      res.status(400).json({ error: 'File content must be a secure Blob URL' });
+    let fileUrl;
+    try { fileUrl = new URL(content); } catch (err) { fileUrl = null; }
+    if (!fileUrl || fileUrl.protocol !== 'https:' || !fileUrl.hostname.endsWith('.public.blob.vercel-storage.com')) {
+      res.status(400).json({ error: 'File content must be a Vercel Blob URL' });
+      return;
+    }
+    if (fileSize > 100 * 1024 * 1024) {
+      res.status(413).json({ error: 'Files larger than 100 MB are not supported' });
       return;
     }
   }
