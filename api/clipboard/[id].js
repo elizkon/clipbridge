@@ -5,7 +5,7 @@ const { notifyEntryDeleted } = require('../../lib/pusher');
 const { applyCors } = require('../../lib/cors');
 
 // Deletes a single entry everywhere at once: Redis (and its Blob file, if
-// it was an image), then a Pusher event so every other connected client
+// it was an image or generic file), then a Pusher event so every other connected client
 // removes it from their own displayed history immediately too, the same
 // real-time model as a new entry arriving.
 module.exports = async (req, res) => {
