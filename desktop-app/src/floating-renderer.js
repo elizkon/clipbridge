@@ -4,6 +4,7 @@ const collapsedEl = document.getElementById('collapsed');
 const expandedEl = document.getElementById('expanded');
 const panelHeader = document.querySelector('.panel-header');
 const miniSend = document.getElementById('mini-send');
+const fileSend = document.getElementById('file-send');
 const settingsBtn = document.getElementById('settings-btn');
 const collapseBtn = document.getElementById('collapse-btn');
 const panelHistory = document.getElementById('panel-history');
@@ -75,6 +76,11 @@ expandHandle.addEventListener('click', () => window.floatingNative.toggleExpand(
 
 collapseBtn.addEventListener('click', () => window.floatingNative.toggleExpand());
 miniSend.addEventListener('click', () => triggerSend(miniSend));
+fileSend.addEventListener('click', () => {
+  if (fileSend.classList.contains('syncing')) return;
+  fileSend.classList.add('syncing');
+  window.floatingNative.sendFile();
+});
 settingsBtn.addEventListener('click', () => window.floatingNative.openSettings());
 
 function triggerSend(el) {
@@ -84,7 +90,7 @@ function triggerSend(el) {
 }
 
 window.floatingNative.onSyncResult((result) => {
-  for (const el of [btn, miniSend]) {
+  for (const el of [btn, miniSend, fileSend]) {
     el.classList.remove('syncing');
     el.classList.add(result.ok ? 'success' : 'error');
     setTimeout(() => el.classList.remove('success', 'error'), 1100);
@@ -133,7 +139,9 @@ function renderPanelHistory() {
 
     const contentDiv = document.createElement('div');
     contentDiv.className = 'content';
-    if (entry.type === 'image') {
+    if (entry.type === 'file') {
+      contentDiv.textContent = '📎 ' + (entry.fileName || 'File');
+    } else if (entry.type === 'image') {
       const img = document.createElement('img');
       img.src = imageSrc(entry);
       contentDiv.appendChild(img);
