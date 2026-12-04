@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('floatingNative', {
   triggerSync: () => ipcRenderer.send('floating-button-clicked'),
+  sendFile: () => ipcRenderer.send('floating-file-send'),
   onSyncResult: (callback) => ipcRenderer.on('sync-result', (event, result) => callback(result)),
   getPosition: () => ipcRenderer.invoke('floating-get-position'),
   // Fire-and-forget — called continuously during a drag, doesn't need a reply.
