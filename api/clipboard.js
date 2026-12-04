@@ -8,7 +8,7 @@ const { toJpeg } = require('../lib/imageConvert');
 const { MAX_CONTENT_BYTES } = require('../lib/config');
 const { applyCors } = require('../lib/cors');
 
-const VALID_TYPES = new Set(['text', 'image']);
+const VALID_TYPES = new Set(['text', 'image', 'file']);
 
 module.exports = async (req, res) => {
   if (applyCors(req, res)) return;
@@ -49,14 +49,14 @@ module.exports = async (req, res) => {
 
 async function handlePost(req, res) {
   const body = req.body || {};
-  const { content, type, device } = body;
+  const { content, type, device, fileName, mimeType, fileSize } = body;
 
   if (typeof content !== 'string' || content.length === 0) {
     res.status(400).json({ error: '"content" is required and must be a non-empty string' });
     return;
   }
   if (!VALID_TYPES.has(type)) {
-    res.status(400).json({ error: '"type" must be either "text" or "image"' });
+    res.status(400).json({ error: '"type" must be "text", "image", or "file"' });
     return;
   }
   if (typeof device !== 'string' || device.length === 0) {
@@ -80,7 +80,26 @@ async function handlePost(req, res) {
     }
   }
 
-  const entry = await addEntry({ content: finalContent, type, device });
+  if (type === 'file') {
+    if (typeof fileName !== 'string' || !fileName.trim() || fileName.length > 255) {
+      res.status(400).json({ error: '"fileName" is required and must be 255 characters or fewer' });
+      return;
+    }
+    if (typeof mimeType !== 'string' || mimeType.length > 127) {
+      res.status(400).json({ error: '"mimeType" must be a string of 127 characters or fewer' });
+      return;
+    }
+    if (!Number.isSafeInteger(fileSize) || fileSize < 0) {
+      res.status(400).json({ error: '"fileSize" must be a non-negative integer' });
+      return;
+    }
+    if (!/^https:\/\//i.test(content)) {
+      res.status(400).json({ error: 'File content must be a secure Blob URL' });
+      return;
+    }
+  }
+
+  const entry = await addEntry({ content: finalContent, type, device, fileName, mimeType, fileSize });
 
   // Entry is already saved at this point; notification failures are
   // surfaced as warnings rather than losing the write.
