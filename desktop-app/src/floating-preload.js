@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('floatingNative', {
   toggleExpand: () => ipcRenderer.send('floating-toggle-expand'),
   onSetExpanded: (callback) => ipcRenderer.on('set-expanded', (event, expanded) => callback(expanded)),
   onHistoryUpdated: (callback) => ipcRenderer.on('history-updated', (event, entries) => callback(entries)),
+  onIncomingEntry: (callback) => ipcRenderer.on('incoming-entry', (event, entry) => callback(entry)),
   copyEntry: (entry) => ipcRenderer.send('floating-copy-entry', entry),
   onCopyResult: (callback) => ipcRenderer.on('copy-result', (event, result) => callback(result)),
   // Deletes everywhere (Redis, Blob if it was an image, every other
