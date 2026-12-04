@@ -346,7 +346,7 @@ function promptLoginItem() {
 }
 
 ipcMain.handle('pick-file', async () => {
-  const result = await dialog.showOpenDialog(mainWindow, { properties: ['openFile'] });
+  const result = await dialog.showOpenDialog({ properties: ['openFile'] });
   if (result.canceled || !result.filePaths.length) return null;
   const filePath = result.filePaths[0];
   const stat = await fs.stat(filePath);
@@ -357,7 +357,7 @@ ipcMain.handle('pick-file', async () => {
 
 ipcMain.handle('save-file', async (event, { fileName, dataBase64 }) => {
   const safeName = path.basename(String(fileName || 'download'));
-  const result = await dialog.showSaveDialog(mainWindow, { defaultPath: safeName });
+  const result = await dialog.showSaveDialog({ defaultPath: safeName });
   if (result.canceled || !result.filePath) return { canceled: true };
   await fs.writeFile(result.filePath, Buffer.from(dataBase64, 'base64'));
   return { canceled: false, filePath: result.filePath };
